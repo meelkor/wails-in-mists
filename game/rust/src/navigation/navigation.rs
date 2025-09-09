@@ -1,9 +1,12 @@
-use godot::{builtin::math::ApproxEq, classes::{mesh::{ArrayType, PrimitiveType}, ArrayMesh, INavigationRegion3D, NavigationMesh, NavigationRegion3D}, meta::ParamType, obj::IndexEnum, prelude::*};
+use godot::{classes::{mesh::{ArrayType, PrimitiveType}, ArrayMesh, INavigationRegion3D, NavigationMesh, NavigationRegion3D, ResourceSaver}, global::push_warning, meta::ParamType, obj::IndexEnum, prelude::*};
 use geo::{Polygon, LineString, MultiPolygon};
 use earcutr::{earcut, flatten};
 use geo::BooleanOps;
 
-const INDEX_VERTICES: bool = true;
+const CIRCLE_VERTICES: usize = 5;
+const MIN_TRIANGLE_ALTITUDE: f32 = 0.031;
+
+const SNAP: Vector3 = Vector3::new(0.01, 0.001, 0.01);
 
 /// NavigationRegion3D which allows procedurally cutting holes into the initial
 /// navmesh. That way we can make positions where characters are standing
@@ -14,7 +17,7 @@ pub struct Navigation {
     base: Base<NavigationRegion3D>,
 
     /// Initial navmesh that is used as template whenever creating new navmesh
-    template: Option<Vec<Triangle>>,
+    template: Option<Vec<Vector3>>,
 }
 
 #[godot_api]
@@ -25,13 +28,13 @@ impl INavigationRegion3D for Navigation {
         let mut navmesh = self.base().get_navigation_mesh().expect("Navigation node is missing navigation mesh");
         let vertices = navmesh.get_vertices();
         let p_count = navmesh.get_polygon_count();
-        let mut mesh = Vec::<Triangle>::new();
+        let mut mesh = Vec::<Vector3>::new();
         for p_i in 0..p_count {
             let indices = navmesh.get_polygon(p_i);
             let v0 = vertices[indices[0] as usize];
             let v1 = vertices[indices[1] as usize];
             let v2 = vertices[indices[2] as usize];
-            mesh.push((v0, v1, v2));
+            mesh.extend([v0, v1, v2]);
         }
 
         self.template = Some(mesh);
@@ -64,8 +67,9 @@ impl Navigation {
     #[func]
     pub fn cut_holes(&mut self, holes: PackedVector3Array) -> () {
         let mut new_mesh = Vec::new();
+        let (triangles, []) = self.template.as_ref().expect("Missing navmesh template").as_chunks::<3>() else { todo!() };
 
-        for triangle in self.template.as_ref().expect("Missing navmesh template").iter() {
+        for triangle in triangles {
             let clipped_triangles = clip_triangle_against_circle(triangle, &holes.to_vec(), 0.6);
             new_mesh.extend(clipped_triangles);
         }
@@ -73,35 +77,71 @@ impl Navigation {
         let mut arrays: Array<Variant> = Array::new();
         arrays.resize(ArrayType::MAX.to_index(), Variant::nil().owned_to_arg());
 
-        if INDEX_VERTICES {
-            let mut vertices: Vec<Vector3> = Vec::new();
-            let mut indices: Vec<i32> = Vec::new();
+        let mut vertices: Vec<Vector3> = Vec::new();
+        let mut indices: Vec<usize> = Vec::new();
 
-            // todo: O(n^2) :((, come up with a way to hashmap vectors
-            for new_vertex in new_mesh {
-                let i = vertices.iter().position(|vertex| new_vertex.approx_eq(vertex));
-                if let Some(i) = i {
-                    indices.push(i as i32);
-                } else {
-                    indices.push(vertices.len() as i32);
-                    vertices.push(new_vertex);
-                }
+        // todo: O(n^2) :((, come up with a way to hashmap vectors
+        for new_vertex in new_mesh {
+            let i = vertices.iter().position(|vertex| new_vertex.distance_to(*vertex) < 0.003);
+            if let Some(i) = i {
+                let close_vertex = vertices[i];
+                vertices[i] = new_vertex.lerp(close_vertex, 0.5);
+                indices.push(i);
+            } else {
+                indices.push(vertices.len());
+                vertices.push(new_vertex);
             }
-
-            arrays.set(ArrayType::VERTEX.to_index(), PackedVector3Array::from(vertices).to_variant().owned_to_arg());
-            arrays.set(ArrayType::INDEX.to_index(), PackedInt32Array::from(indices).to_variant().owned_to_arg());
-        } else {
-            let indices = (0i32..new_mesh.len() as i32).collect::<Vec<i32>>();
-            arrays.resize(ArrayType::MAX.to_index(), Variant::nil().owned_to_arg());
-            arrays.set(ArrayType::VERTEX.to_index(), PackedVector3Array::from(new_mesh).to_variant().owned_to_arg());
-            arrays.set(ArrayType::INDEX.to_index(), PackedInt32Array::from(indices).to_variant().owned_to_arg());
         }
+
+        for v_i in 0..vertices.len() {
+            vertices[v_i] = vertices[v_i].snapped(Vector3::new(0.01, 0.01, 0.01));
+        }
+
+
+        for [a, b, c] in indices.as_slice().as_chunks::<3>().0 {
+            let tri: Triangle = [vertices[*a], vertices[*b], vertices[*c]];
+            let altitude = lowest_altitude(&tri);
+            if altitude < MIN_TRIANGLE_ALTITUDE {
+                let ab = tri[0].distance_to(tri[1]);
+                let bc = tri[1].distance_to(tri[2]);
+                let ca = tri[2].distance_to(tri[0]);
+                let max = ab.max(bc).max(ca);
+                let index_to_translate: usize;
+                let line_a: usize;
+                let line_b: usize;
+                if max == ab {
+                    index_to_translate = *c;
+                    line_a = *a;
+                    line_b = *b;
+                } else if max == bc {
+                    index_to_translate = *a;
+                    line_a = *b;
+                    line_b = *c;
+                } else {
+                    index_to_translate = *b;
+                    line_a = *a;
+                    line_b = *c;
+                }
+
+                let move_from = closest_point_on_line((vertices[line_a], vertices[line_b]), vertices[index_to_translate]);
+                let delta = MIN_TRIANGLE_ALTITUDE - move_from.distance_to(move_from);
+                vertices[index_to_translate] = vertices[index_to_translate].move_toward(move_from, delta);
+            }
+        }
+
+
+
+        arrays.set(ArrayType::VERTEX.to_index(), PackedVector3Array::from(vertices).to_variant().owned_to_arg());
+        arrays.set(ArrayType::INDEX.to_index(), PackedInt32Array::from(indices.iter().map(|ui| *ui as i32).collect::<Vec<i32>>()).to_variant().owned_to_arg());
 
         let mut navmesh_gd = ArrayMesh::new_gd();
         navmesh_gd.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
 
+        navmesh_gd.set_path("res://test.res");
+        ResourceSaver::singleton().save(&navmesh_gd);
         let mut nnm = NavigationMesh::new_gd();
         nnm.create_from_mesh(&navmesh_gd);
+
 
         self.base_mut().set_navigation_mesh(&nnm);
     }
@@ -129,12 +169,12 @@ fn create_circle(center: &Vector3, radius: f32, sides: usize) -> LineString<f32>
 /// Clip a triangle against a circle and return new triangles
 fn clip_triangle_against_circle(
     triangle: &Triangle,
-    hole_centers: &Vec<Vector3>,
+    hole_centers: &[Vector3],
     radius: f32,
 ) -> Vec<Vector3> {
-    let a2d = to_geo_coord(&triangle.0);
-    let b2d = to_geo_coord(&triangle.1);
-    let c2d = to_geo_coord(&triangle.2);
+    let a2d = to_geo_coord(&triangle[0]);
+    let b2d = to_geo_coord(&triangle[1]);
+    let c2d = to_geo_coord(&triangle[2]);
 
     let triangle_line = LineString(vec![a2d, b2d, c2d, a2d]);
     let triangle_polygon = Polygon::new(triangle_line, vec![]);
@@ -145,7 +185,7 @@ fn clip_triangle_against_circle(
         .filter(|hole| hole.distance_to(moller_trumbore_intersection(hole, Vector3::DOWN, triangle)) < 1.)
         // And create circle polygons for rest
         .map(|hole_center| {
-            let circle_polygon = create_circle(hole_center, radius, 9);
+            let circle_polygon = create_circle(hole_center, radius, CIRCLE_VERTICES);
             Polygon::new(circle_polygon, vec![])
         })
         .collect::<Vec<Polygon<f32>>>();
@@ -178,7 +218,6 @@ fn clip_triangle_against_circle(
                 godot_print!("Something went wrong with earcut lol");
             }
         }
-
     }
 
     out_vertices
@@ -187,14 +226,14 @@ fn clip_triangle_against_circle(
 /// Ray-triangle intersection stolen from
 /// https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm
 fn moller_trumbore_intersection(origin: &Vector3, direction: Vector3, triangle: &Triangle) -> Vector3 {
-    let e1 = triangle.1 - triangle.0;
-    let e2 = triangle.2 - triangle.0;
+    let e1 = triangle[1] - triangle[0];
+    let e2 = triangle[2] - triangle[0];
 
     let ray_cross_e2 = direction.cross(e2);
     let det = e1.dot(ray_cross_e2);
 
     let inv_det = 1.0 / det;
-    let s = *origin - triangle.0;
+    let s = *origin - triangle[0];
 
     let s_cross_e1 = s.cross(e1);
 
@@ -204,4 +243,26 @@ fn moller_trumbore_intersection(origin: &Vector3, direction: Vector3, triangle: 
     return *origin + direction * t;
 }
 
-type Triangle = (Vector3, Vector3, Vector3);
+fn point_to_line_distance(point: &Vector3, line_a: &Vector3, line_b: &Vector3) -> f32 {
+    let ab = *line_b - *line_a;
+    let ap = *point - *line_a;
+    let cross = ab.cross(ap);
+    cross.length() / ab.length()
+}
+
+fn closest_point_on_line((line_a, line_b): (Vector3, Vector3), point: Vector3) -> Vector3 {
+    let ap = point - line_a;
+    let t = ap.dot(line_b) / line_b.dot(line_b);
+    line_a + (line_b * t)
+}
+
+/// Get the smallest altitude in a triangle
+fn lowest_altitude([a, b, c]: &Triangle) -> f32 {
+    let h_a = point_to_line_distance(a, b, c);
+    let h_b = point_to_line_distance(b, a, c);
+    let h_c = point_to_line_distance(c, a, b);
+
+    h_a.min(h_b).min(h_c)
+}
+
+type Triangle = [Vector3; 3];

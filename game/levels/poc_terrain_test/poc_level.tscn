@@ -297,14 +297,17 @@ template = SubResource("Resource_ukt0q")
 
 [node name="Enemy2" parent="Terrain3DObjects" index="2" instance=ExtResource("12_ijc1q")]
 transform = Transform3D(0.84829795, 0, -0.52952003, 0, 1, 0, 0.52952003, 0, 0.84829795, 30.232277, 2.00001, 4.562638)
+visible = false
 template = SubResource("Resource_ukt0q")
 
 [node name="UnrelatedEnemy" parent="Terrain3DObjects" index="3" instance=ExtResource("12_ijc1q")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42.37762, 2.1847997, 43.8376)
+visible = false
 template = ExtResource("13_jl77d")
 
 [node name="MrConversation" parent="Terrain3DObjects" index="4" instance=ExtResource("12_ijc1q")]
 transform = Transform3D(-0.713642, 0, -0.700511, 0, 1, 0, 0.700511, 0, -0.713642, 30.9532, 2.0065, 7.06709)
+visible = false
 npc = ExtResource("12_k7ra2")
 
 [node name="LootableMesh" parent="Terrain3DObjects" index="5" instance=ExtResource("7_qvwyh")]

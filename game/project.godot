@@ -182,7 +182,7 @@ suicide={
 [navigation]
 
 world/map_use_async_iterations=false
-3d/merge_rasterizer_cell_scale=0.001
+3d/use_edge_connections=false
 
 [physics]
 
