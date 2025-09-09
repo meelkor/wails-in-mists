@@ -348,16 +348,19 @@ func _activate_ragdoll(physics_velocity: Vector3 = global_transform.basis.z) -> 
 ## Accept character mouse selection
 func _input_event(_camera: Camera3D, e: InputEvent, _event_position: Vector3, _normal: Vector3, _shape_idx: int) -> void:
 	var btn := e as InputEventMouseButton
-	if btn and btn.button_index == MOUSE_BUTTON_LEFT and e.is_released():
-		character.clicked.emit(GameCharacter.InteractionType.SELECT)
+	if character.alive:
+		if btn and btn.button_index == MOUSE_BUTTON_LEFT and e.is_released():
+			character.clicked.emit(GameCharacter.InteractionType.SELECT)
 
 
 func _mouse_enter() -> void:
-	character.hovered = true
+	if character.alive:
+		character.hovered = true
 
 
 func _mouse_exit() -> void:
-	character.hovered = false
+	if character.alive:
+		character.hovered = false
 
 
 func _update_pos_if_not_same(pos: Vector3) -> void:
