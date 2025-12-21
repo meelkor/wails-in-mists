@@ -110,7 +110,7 @@ func _find_open_static_tooltip(content: RichTooltip.Content) -> int:
 
 func _set_tooltip_position(rich_tooltip: RichTooltip, axis: Axis, source_node: Control = null) -> void:
 	if source_node == null:
-		rich_tooltip.position = get_window().size / 2 - Vector2i(rich_tooltip.size / 2)
+		rich_tooltip.position = Vector2(get_window().size) / 2. - rich_tooltip.size / 2.
 	else:
 		var src_pos: Vector2
 		var src_size: Vector2
