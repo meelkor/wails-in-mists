@@ -23,15 +23,18 @@ func on_trigger(character: GameCharacter, trigger: EffectTrigger, _source: Modif
 			var exec := AbilityExecution.new()
 
 			var bonus := left.leaving_character.get_skill_bonus([])
-			var save_roll := Dice.d20(bonus, 10)
-			left.leaving_character.get_controller().show_headline_roll(save_roll, "Disengage")
+			var save_roll := Dice.skill_check(DC.from_constant(10), bonus)
+			var hit := AbilityHit.new(left.leaving_character, character)
+			hit.source_name = "Disengage"
+			left.leaving_character.get_controller().show_headline_roll(hit)
 
 			swing.execute(exec, character.get_controller(), null, AbilityTarget.from_character(left.leaving_character))
 
 			await exec.hit
 
-			if not save_roll.success:
-				trigger.combat.deal_damage(left.leaving_character, Dice.roll(wpn.get_damage_dice()).value, character)
+			if not save_roll.succeed:
+				hit.damage = Dice.roll(wpn.get_damage_dice())
+				trigger.combat.deal(hit)
 
 			await exec.completed
 

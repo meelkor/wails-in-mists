@@ -169,36 +169,46 @@ func end_turn() -> void:
 
 ## Deal dmg damage to given character. If the character is not part of current
 ## combat, add it (and start the combat if it wasn't active until now)
-##
-## todo: wrap dmg with more info about it (including the source chara/ability)
-## into some structure.
-func deal_damage(character: GameCharacter, dmg: int, src_character: GameCharacter = character) -> void:
-	var npc := character as NpcCharacter
-	var pc := character as PlayableCharacter
+func deal(hit: AbilityHit) -> void:
+	var npc := hit.target as NpcCharacter
+	var pc := hit.target as PlayableCharacter
 
-	if not state:
+	if hit.skill_check:
+		global.message_log().system("%s rolled %s againts DC %s" % [hit.caster.name, hit.skill_check.text, hit.skill_check.dc.value])
+		if not hit.skill_check.succeed:
+			# todo: should this still trigger combat?
+			return
+
+	if hit.is_attack() and not state:
 		if pc:
-			_log.dialogue(character.name, Color.ROYAL_BLUE, "[looks disappointed]")
+			_log.dialogue(pc.name, Color.ROYAL_BLUE, "[looks disappointed]")
 			# todo: properly implement "try save against some skill or add
 			# injury, dc should be based on dmg vs max hp ratio?"
 			return
-		elif npc:
-			npc.enemy = true
-			activate(npc, true)
+
+	if hit.is_attack() and npc:
+		npc.enemy = true
+		activate(npc)
 
 	if state:
-		if npc and not npc in state.npc_participants:
-			activate(npc)
-		assert(character in state.character_hp, "Affecting character that is not in combat")
-		state.character_hp[character] -= dmg
-		if dmg >= 0:
-			_log.system("%s lost %s HP" % [character.name, dmg])
-		else:
-			_log.system("%s gained %s HP" % [character.name, dmg])
+		assert(hit.target in state.character_hp, "Affecting character that is not in combat")
+
+		if hit.damage:
+			hit.target.get_controller().receive_hit(hit.caster)
+			state.character_hp[hit.target] -= hit.damage.value
+			_log.system("%s lost %s HP" % [hit.target.name, hit.damage.value])
+
+		if hit.heal:
+			state.character_hp[hit.target] += hit.heal.value
+			_log.system("%s gained %s HP" % [hit.target.name, hit.heal.value])
+
+		for buff in hit.buffs:
+			grant_buff(hit.target, buff, hit.buffs[buff])
+
 		# todo: still dunno where this should be
-		# todo: implement "persistent" skill which allows HP to drop below 0
-		if state.character_hp[character] <= 0:
-			defeat_character(character, src_character)
+		if state.character_hp[hit.target] <= 0:
+			defeat_character(hit.target, hit.caster)
+
 		# if combat hasn't endded due to the death above
 		if state:
 			state.emit_changed()

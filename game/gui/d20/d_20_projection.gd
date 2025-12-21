@@ -1,7 +1,7 @@
 @tool
 extends Node
 
-var roll_result: Dice.Result
+var roll_result: Dice.SkillCheck
 
 @export var success: bool
 
@@ -11,7 +11,7 @@ var roll_result: Dice.Result
 
 func _ready() -> void:
 	_label.text = str(roll_result.roll)
-	_player.get_animation("roll").track_set_key_value(4, 2, Color("#009de3") if roll_result.success else Color("#ff4800"))
+	_player.get_animation("roll").track_set_key_value(4, 2, Color("#009de3") if roll_result.succeed else Color("#ff4800"))
 	_player.play("roll")
 
 

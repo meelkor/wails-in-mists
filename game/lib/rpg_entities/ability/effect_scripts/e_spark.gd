@@ -6,14 +6,15 @@ extends AbilityEffect
 
 func execute(req: AbilityRequest) -> void:
 	var target_char := req.target.get_character()
-	var dc := target_char.get_skill_bonus([Skills.DEFENSE, Skills.FIRE_RESISTANCE])
+	var dc := DC.from_bonus(target_char.get_skill_bonus([Skills.DEFENSE, Skills.FIRE_RESISTANCE]))
 	var bonus := req.caster.get_skill_bonus([Skills.ACCURACY])
-	var roll := Dice.roll(20, bonus)
+	var skill_check := Dice.skill_check(dc, bonus)
 	# todo: this needs to get generalized, but dunno where... the effect script
 	# should just say [roll against this, result is dmg] or [roll against DC,
 	# if success result is dmg and debuff, else something]
-	global.message_log().system("%s rolled %s againts DC %s" % [req.caster.name, roll.text, dc.get_total()])
-	target_char.get_controller().show_headline_roll(roll, req.ability.name)
-	if roll.value >= dc.get_total():
-		target_char.get_controller().receive_hit(req.caster)
-		req.combat.deal_damage(target_char, 10, req.caster)
+	var hit := AbilityHit.new(target_char, req.caster, req.ability)
+	hit.skill_check = skill_check
+	hit.damage = Dice.roll(6)
+	# todo: same issue as in weapon prof ability
+	target_char.get_controller().show_headline_roll(hit)
+	req.combat.deal(hit)

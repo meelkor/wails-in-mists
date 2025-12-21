@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="ItemWeapon" load_steps=11 format=3 uid="uid://cok101newpr08"]
+[gd_resource type="Resource" script_class="ItemWeapon" load_steps=13 format=3 uid="uid://cok101newpr08"]
 
+[ext_resource type="Script" uid="uid://lhxm4faammxe" path="res://lib/rpg_entities/ability/damage_property.gd" id="1_0b5uu"]
 [ext_resource type="Texture2D" uid="uid://cut46mid2dij6" path="res://resources/item_icons/short_sword.png" id="1_xwij1"]
+[ext_resource type="Resource" uid="uid://cfesyinw6w513" path="res://game_resources/damage_properties/none.tres" id="2_cc4mc"]
 [ext_resource type="Script" uid="uid://dy3dctq33rxuq" path="res://lib/rpg_entities/item/types/item_weapon.gd" id="2_nb0b2"]
 [ext_resource type="PackedScene" uid="uid://dctfiesych1pw" path="res://models/weapons/short_sword.glb" id="2_x7w7r"]
 [ext_resource type="Script" uid="uid://cenpqpglvulys" path="res://lib/rpg_entities/modifiers/modifier.gd" id="3_gbvlf"]
@@ -21,6 +23,7 @@ ability = ExtResource("4_x7w7r")
 [resource]
 script = ExtResource("2_nb0b2")
 damage_dice = 6
+damage_properties = Array[ExtResource("1_0b5uu")]([ExtResource("2_cc4mc")])
 modifiers = Array[ExtResource("3_gbvlf")]([SubResource("Resource_1hvc4"), SubResource("Resource_my6t4")])
 slot = Array[int]([0])
 model = ExtResource("2_x7w7r")

@@ -12,18 +12,24 @@ extends AbilityEffect
 
 func execute(req: AbilityRequest) -> void:
 	var target_char := req.target.get_character()
-	# todo: add support for multiple damage rolls (e.g. steel d6 + fire d6)
-	# where each roll has its own bonuses and the defender has extra bonuses to
-	# the defense (resistence and attack type-specific DR)
-	var dc := target_char.get_skill_bonus([Skills.DEFENSE])
-	var bonus := req.caster.get_skill_bonus([Skills.ATTACK])
 	var used_wpn := req.caster.equipment.get_weapon()
-	bonus.add(Skills.ATTACK, used_wpn.item.name, used_wpn.bonus)
-	var roll := Dice.roll(20, bonus)
-	global.message_log().system("%s rolled %s againts DC %s" % [req.caster.name, roll.text, dc.get_total()])
+	var properties := used_wpn.ref().damage_properties
+	# assuming all damage properties will always have same base (e.g.
+	# Skills.DEFENSE)
+	var dc_skill := properties[0].base
+	var dc := DC.from_bonus(target_char.get_skill_bonus([dc_skill]))
+	var bonus := req.caster.get_skill_bonus([Skills.ATTACK])
+	if used_wpn.bonus > 0:
+		bonus.add(Skills.ATTACK, used_wpn.item.name, used_wpn.bonus)
+	if attack_bonus > 0:
+		bonus.add(Skills.ATTACK, req.ability.name, attack_bonus)
+
+	var hit := AbilityHit.new(target_char, req.caster, req.ability)
+	hit.skill_check = Dice.skill_check(dc, bonus)
+	hit.damage = Dice.roll(used_wpn.get_damage_dice())
+	hit.damage.static_bonus = damage_bonus
+
 	# 1. We do not want to manually show roll in every ability effect script.
 	# 2. Roll should start rolling around the time character starts defending?
-	target_char.get_controller().show_headline_roll(roll, req.ability.name)
-	if roll.value >= dc.get_total():
-		target_char.get_controller().receive_hit(req.caster)
-		req.combat.deal_damage(target_char, 10, req.caster)
+	target_char.get_controller().show_headline_roll(hit)
+	req.combat.deal(hit)

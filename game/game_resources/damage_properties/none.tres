@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DamageProperty" load_steps=3 format=3 uid="uid://cfesyinw6w513"]
+
+[ext_resource type="Resource" uid="uid://lgm5tlhrvjr2" path="res://game_resources/skills/skill_defense.tres" id="1_rgg7j"]
+[ext_resource type="Script" uid="uid://lhxm4faammxe" path="res://lib/rpg_entities/ability/damage_property.gd" id="2_y8gog"]
+
+[resource]
+script = ExtResource("2_y8gog")
+name = "None (placeholder)"
+base = ExtResource("1_rgg7j")
+metadata/_custom_type_script = "uid://lhxm4faammxe"

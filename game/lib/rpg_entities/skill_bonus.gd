@@ -1,5 +1,10 @@
 ## Represents set of bonuses for single skill mapped to their various sources,
 ## so we can then explain how the final number was actually computed.
+##
+## todo: make into more general structure, since bonuses may not come only from
+## skills (static bonuses, random talent bonuses... all those sources should be
+## also nicely explainable from dialog using this class). Until then we need
+## the static_bonus thing is Dice.Result.
 class_name SkillBonus
 extends RefCounted
 

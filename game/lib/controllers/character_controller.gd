@@ -130,13 +130,13 @@ func sheath_weapon() -> void:
 			_create_character_scene()
 
 
-func show_headline_roll(roll_result: Dice.Result, source_name: String) -> void:
+func show_headline_roll(hit: AbilityHit) -> void:
 	var row := HBoxContainer.new()
 	var d20proj := preload("res://gui/d20/d_20_projection.tscn").instantiate() as D20Projection
-	d20proj.roll_result = roll_result
+	d20proj.roll_result = hit.skill_check
 	row.add_child(d20proj)
 	var label := Label.new()
-	label.text = source_name
+	label.text = hit.source_name
 	label.theme = preload("res://resources/styles/overhead_text.tres")
 	row.add_child(label)
 	row.modulate.a = 0.

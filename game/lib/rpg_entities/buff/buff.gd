@@ -14,8 +14,7 @@
 class_name Buff
 extends Resource
 
-## Whether this is buff or debuf. Should be used only for visual purposes I
-## guess?
+## Whether this is buff or debuf. Affects visuals and target reactions.
 @export var positive: bool:
 	get = _get_positive
 
